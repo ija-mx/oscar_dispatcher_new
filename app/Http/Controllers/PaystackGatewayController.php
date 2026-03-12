@@ -17,7 +17,7 @@ class PaystackGatewayController extends Controller
     public function __construct()
     {
         $paystack_creds = PaymentOption::select('credentials', 'test_mode')->where('code', 'paystack')->where('status', 1)->first();
-        $creds_arr = json_decode($paystack_creds->credentials);
+        $creds_arr = json_decode(optional($paystack_creds)->credentials);
         $secret_key = (isset($creds_arr->secret_key)) ? $creds_arr->secret_key : '';
         $public_key = (isset($creds_arr->public_key)) ? $creds_arr->public_key : '';
         $testmode = (isset($paystack_creds->test_mode) && ($paystack_creds->test_mode == '1')) ? true : false;

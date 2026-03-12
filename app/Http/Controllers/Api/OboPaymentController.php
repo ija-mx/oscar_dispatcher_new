@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Controller;
 use App\Http\Controllers\Api\BaseController;
-use App\Http\Traits\{ApiResponser}; //order tarit
-use App\Models\{Order, Payment, PaymentOption, User,ClientPreference,PaymentTransaction};
+// use App\Http\Traits\{ApiResponser}; //order tarit
+use App\Traits\ApiResponser;
+use App\Model\{Order,Payment,PaymentOption, User,ClientPreference,PaymentTransaction};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{Auth, Http};
 
@@ -26,12 +28,14 @@ class OboPaymentController extends Controller
     public function __construct()
     {
         $payOption = PaymentOption::select('credentials', 'test_mode', 'status')->where('code', 'obo')->where('status', 1)->first();
+        if($payOption){
         $credentials = json_decode($payOption->credentials);
         $this->obo_business_name   = $credentials->obo_business_name;
         $this->obo_client_id       = $credentials->obo_client_id;
         $this->obo_key_id          = $credentials->obo_key_id;
         $this->obo_market_place_id = $credentials->obo_market_place_id;
         $this->testMode            = $payOption->test_mode;
+        }
         $primaryCurrency = ClientPreference::with('currency')->first();
         $this->currency = (isset($primaryCurrency->currency->iso_code)) ? $primaryCurrency->currency->iso_code : 'USD';
     }

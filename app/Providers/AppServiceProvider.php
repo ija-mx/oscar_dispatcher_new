@@ -37,12 +37,21 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(Request $request)
     {
-        $this->connectDynamicDb($request);
+        // Artisan commands (e.g. route:list) should not require a tenant DB.
+        if (!app()->runningInConsole()) {
+            $this->connectDynamicDb($request);
+        }
         if(config('app.env') != 'local') {
             \URL::forceScheme('https');
         }
         //
         $favicon_url= asset('assets/images/favicon.ico');
+        Builder::defaultStringLength(191);
+
+        if (app()->runningInConsole()) {
+            return;
+        }
+
         $clientDetails = Cache::get('clientdetails');
         if (!empty($clientDetails) && !empty($clientDetails->code)) {
             // if (Schema::hasColumn('client_id', 'client_preferences')) {
@@ -50,17 +59,12 @@ class AppServiceProvider extends ServiceProvider
             //     if (!empty($preference->fcm_server_key)) {
             //         config(['laravel-fcm.server_key' => $preference->fcm_server_key ?? ""]);
             //     }
-
-
-
             // }
         }
         $preference  = ClientPreference::where('client_id', ( $clientDetails->code ?? ''))->first();
         if($preference){
             $favicon_url =  isset($preference->favicon) ? Storage::disk('s3')->url($preference->favicon) : '';
         }
-
-        Builder::defaultStringLength(191);
 
         View::composer('modals.add-agent', function($view)
         {

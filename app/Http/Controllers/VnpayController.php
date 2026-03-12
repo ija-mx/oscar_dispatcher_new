@@ -30,10 +30,10 @@ class VnpayController extends BaseController{
     public function __construct() {
         $payOpt = PaymentOption::select('credentials', 'test_mode', 'status')->where('code', 'vnpay')->where('status', 1)->first();
        
-        $json = json_decode($payOpt->credentials);
+        $json = json_decode($payOpt->credentials ?? '');
         $this->vnp_TmnCode = $json->vnpay_website_id ?? null;//"COCOSIN"; //Website ID in VNPAY System
         $this->vnp_HashSecret =  $json->vnpay_server_key ?? null ;//"RAOEXHYVSDDIIENYWSLDIIZTANXUXZFJ"; //Secret key
-        if($payOpt->test_mode == 1){
+        if($payOpt && $payOpt->test_mode == 1){
             $this->vnp_Url = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
             $this->vnp_apiUrl = "http://sandbox.vnpayment.vn/merchant_webapi/merchant.html";
         }else{

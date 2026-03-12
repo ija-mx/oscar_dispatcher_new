@@ -16,24 +16,44 @@ class PaystackGatewayController extends BaseController
     public $currency_id;
     public function __construct()
     {
-        $paystack_creds = PaymentOption::select('credentials', 'test_mode')->where('code', 'paystack')->where('status', 1)->first();
-        $creds_arr = json_decode($paystack_creds->credentials);
+        // Keep constructor side-effect free: artisan commands may instantiate controllers.
+    }
+
+    private function initialize(): void
+    {
+        if (!empty($this->gateway) && !empty($this->currency)) {
+            return;
+        }
+
+        $paystack_creds = PaymentOption::query()
+            ->where('code', 'paystack')
+            ->where('status', 1)
+            ->first(['credentials', 'test_mode']);
+
+        $creds_arr = $paystack_creds && isset($paystack_creds->credentials)
+            ? json_decode($paystack_creds->credentials)
+            : null;
+
         $secret_key = (isset($creds_arr->secret_key)) ? $creds_arr->secret_key : '';
         $public_key = (isset($creds_arr->public_key)) ? $creds_arr->public_key : '';
         $testmode = (isset($paystack_creds->test_mode) && ($paystack_creds->test_mode == '1')) ? true : false;
-        
+
         $this->gateway = Omnipay::create('Paystack');
         $this->gateway->setSecretKey($secret_key);
         $this->gateway->setPublicKey($public_key);
-        $this->gateway->setTestMode($testmode); //set it to 'false' when go live
-        $primaryCurrency = ClientPreference::with('currency')->select('currency_id')
-        ->where('id', 1)
-        ->first();
+        $this->gateway->setTestMode($testmode); // set it to 'false' when go live
+
+        $primaryCurrency = ClientPreference::with('currency')
+            ->select('currency_id')
+            ->where('id', 1)
+            ->first();
+
         $this->currency = (isset($primaryCurrency->currency->iso_code)) ? $primaryCurrency->currency->iso_code : 'USD';
         $this->currency_id = (isset($primaryCurrency->currency_id)) ? $primaryCurrency->currency_id : '';
     }
     public function paystackPurchase(Request $request){
         try{
+            $this->initialize();
             $rules = [
                 'amount'   => 'required',
                 'action'   => 'required'

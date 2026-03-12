@@ -24,19 +24,46 @@ class StripeGatewayController extends BaseController{
 
     public function __construct()
     {
-        $stripe_creds = PaymentOption::select('credentials')->where('code', 'stripe')->where('status', 1)->first();
-        $creds_arr = isset($stripe_creds->credentials) ? json_decode($stripe_creds->credentials) : null;
+        // Keep constructor side-effect free: artisan commands may instantiate controllers.
+    }
+
+    private function initialize(): void
+    {
+        if (!empty($this->gateway) && !empty($this->currency)) {
+            return;
+        }
+
+        $stripe_creds = PaymentOption::query()
+            ->where('code', 'stripe')
+            ->where('status', 1)
+            ->first(['credentials']);
+
+        $creds_arr = $stripe_creds && isset($stripe_creds->credentials)
+            ? json_decode($stripe_creds->credentials)
+            : null;
+
         $api_key = (isset($creds_arr->api_key)) ? $creds_arr->api_key : '';
         $this->gateway = Omnipay::create('Stripe');
         $this->gateway->setApiKey($api_key);
-        $this->gateway->setTestMode(true); //set it to 'false' when go live
+        $this->gateway->setTestMode(true); // set it to 'false' when go live
 
-        $payout_creds = PayoutOption::select('credentials')->where('code', 'stripe')->where('status', 1)->first();
-        $payout_creds_arr = isset($stripe_creds->credentials) ? json_decode($payout_creds->credentials) : null;
+        $payout_creds = PayoutOption::query()
+            ->where('code', 'stripe')
+            ->where('status', 1)
+            ->first(['credentials']);
+
+        $payout_creds_arr = $payout_creds && isset($payout_creds->credentials)
+            ? json_decode($payout_creds->credentials)
+            : null;
+
         $this->payout_secret_key = (isset($payout_creds_arr->secret_key)) ? $payout_creds_arr->secret_key : '';
         $this->payout_client_id = (isset($payout_creds_arr->client_id)) ? $payout_creds_arr->client_id : '';
 
-        $primaryCurrency = ClientPreference::with('currency')->select('currency_id')->where('id', 1)->first();
+        $primaryCurrency = ClientPreference::with('currency')
+            ->select('currency_id')
+            ->where('id', 1)
+            ->first();
+
         $this->currency = (isset($primaryCurrency->currency->iso_code)) ? $primaryCurrency->currency->iso_code : 'USD';
         $this->currency_id = (isset($primaryCurrency->currency->id)) ? $primaryCurrency->currency->id : '';
     }
@@ -46,6 +73,7 @@ class StripeGatewayController extends BaseController{
     public function verifyOAuthToken(request $request)
     {
         try{
+            $this->initialize();
             $user = Auth::user();
             $driver = $request->state;
             $returnUrl = url('payment/gateway/connect/response?gateway=stripe');
@@ -98,6 +126,7 @@ class StripeGatewayController extends BaseController{
     public function AgentPayoutViaStripe(request $request, $domain='')
     {
         try{
+            $this->initialize();
             $user = Auth::user();
             $connected_account = AgentConnectedAccount::where('agent_id', $request->agent_id)->first();
             if($connected_account && (!empty($connected_account->account_id))){

@@ -27,15 +27,15 @@ class LiveePaymentController extends Controller
     {
         $payOption = PaymentOption::select('credentials', 'test_mode', 'status')->where('code', 'livee')->where('status', 1)->first();
 
-        if($payOption->status)
-        $credentials = json_decode($payOption->credentials);
+        if($payOption && $payOption->status) {
+            $credentials = json_decode($payOption->credentials);
+            $this->trade_key = $credentials->livee_merchant_key;
+            $this->resource_key = $credentials->livee_resource_key;
+            $this->apiUrl = "https://www.livees.net/Checkout/api4";
 
-        $this->trade_key = $credentials->livee_merchant_key;
-        $this->resource_key = $credentials->livee_resource_key;
-        $this->apiUrl = "https://www.livees.net/Checkout/api4";
-
-        $clientPreference = ClientPreference::select('id','currency_id')->first();
-        $this->currency =  $clientPreference->currency->iso_code ?? 'USD';
+            $clientPreference = ClientPreference::select('id','currency_id')->first();
+            $this->currency =  $clientPreference->currency->iso_code ?? 'USD';
+        }
     }
 
 
