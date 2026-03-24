@@ -268,7 +268,7 @@ Route::group(['middleware' => 'switchLanguage'], function () {
 			Route::post('notification_update', 'ClientNotificationController@updateClientNotificationEvent')->name('notification.update.client');
 			Route::post('set_webhook_url', 'ClientNotificationController@setWebhookUrl')->name('set.webhook.url');
 			Route::post('set_message', 'ClientNotificationController@setmessage')->name('set.message');
-			Route::resource('manager', 'ManagerController');
+			// Route::resource('manager', 'ManagerController');
 			Route::resource('plan-billing', 'PlanBillingController');
 			Route::get('batchs/', 'TaskController@batchlist')->name('batch.list');
 			Route::POST('batchDetails/', 'TaskController@batchDetails')->name('batchDetails');

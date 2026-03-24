@@ -27,10 +27,23 @@ class MastercardPaymentController extends Controller
 
     public function __construct()
     {
-        $pay_option = PaymentOption::where('code', 'mastercard')->where('status', 1)->get(['credentials', 'test_mode', 'status', 'id'])->first();
+        // Intentionally empty: do not touch DB during controller instantiation.
+        // Artisan commands like `route:list` may instantiate controllers.
+    }
+
+    private function initialize(): void
+    {
+        if (isset($this->client)) {
+            return;
+        }
+
+        $pay_option = PaymentOption::query()
+            ->where('code', 'mastercard')
+            ->where('status', 1)
+            ->first(['credentials', 'test_mode', 'status', 'id']);
 
         if ($pay_option) {
-            $clientDatabase = Client::select(['database_name'])->pluck('database_name')->first();
+            $clientDatabase = Client::query()->pluck('database_name')->first();
             Cache::store('redis')->set('client-database', $clientDatabase);
         } else {
             $clientDatabase = Cache::store('redis')->get('client-database');
@@ -40,22 +53,35 @@ class MastercardPaymentController extends Controller
             ]);
 
             (new DbChooserApi())->handle($request, fn($_) => $_);
-            $pay_option = PaymentOption::where('code', 'mastercard')->where('status', 1)->get(['credentials', 'test_mode', 'status', 'id'])->first();
+
+            $pay_option = PaymentOption::query()
+                ->where('code', 'mastercard')
+                ->where('status', 1)
+                ->first(['credentials', 'test_mode', 'status', 'id']);
         }
 
-        $this->credentials = json_decode($pay_option->credentials);
+        if (!$pay_option) {
+            abort(500, 'Mastercard payment option is not configured.');
+        }
+
+        $this->credentials = (object) (json_decode($pay_option->credentials, false) ?: []);
 
         $this->gatewayUrl = mastercardGateway();
-        $this->payopt_id  = $pay_option->id;
+        $this->payopt_id  = (int) $pay_option->id;
+
+        $merchantId = (string) ($this->credentials->mastercard_merchant_id ?? '');
+        $merchantKey = (string) ($this->credentials->mastercard_merchant_key ?? '');
+        $merchantPrefix = ($pay_option->test_mode == 1) ? 'TEST' : '';
 
         $this->client = new Mastercard(
-            (($pay_option->test_mode == 1) ? 'TEST' : '') . $this->credentials->mastercard_merchant_id,
-            $this->credentials->mastercard_merchant_key,
+            $merchantPrefix . $merchantId,
+            $merchantKey,
             $this->gatewayUrl,
         );
     }
 
     public function createSession(Request $request) {
+        $this->initialize();
         $order_id = time();
 
         if ($request->input('action') == 'wallet') {
@@ -94,6 +120,7 @@ class MastercardPaymentController extends Controller
     }
 
     public function afterPayment(Request $request, string $order_id) {
+        $this->initialize();
         $session_content = Cache::store('redis')->get('dispatch-' . $order_id);
         [   'session_data' => $session_data,
             'action'       => $action

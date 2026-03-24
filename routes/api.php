@@ -58,7 +58,7 @@ Route::post('sync-category-product', 'Api\SyncCategoryProductController@SyncCate
 
 Route::post('get-dispatch-panel-keys', 'Api\TaskController@checkDispatchPanelKeys')->middleware('ConnectDbForDispatch');
 Route::get('get-dispatch-panel-detail', 'Api\TaskController@getDispatchPanelDetails')->middleware('ConnectDbForDispatch');
-Route::post('sync-inventory-category-product', 'Api\SyncInventoryCategoryProductController@SyncInventoryCategoryProduct')->middleware('ConnectDbForDispatch');
+// Route::post('sync-inventory-category-product', 'Api\SyncInventoryCategoryProductController@SyncInventoryCategoryProduct')->middleware('ConnectDbForDispatch');
 
 Route::post('chat/sendNotificationToAgent',      'Api\ChatControllerOrderNotification@sendNotificationToAgent')->middleware('ConnectDbFromOrder');
 
